@@ -147,7 +147,7 @@
 
   function renderCards(items) {
     const prefLabel = activePrefs.size === ALL_PREFS.length
-      ? "九州 8県" : [...activePrefs].join("・");
+      ? "九州7県・沖縄県" : [...activePrefs].join("・");
     document.getElementById("resultPref").textContent  = prefLabel;
     document.getElementById("resultCount").textContent = `${items.length}件の体験`;
 

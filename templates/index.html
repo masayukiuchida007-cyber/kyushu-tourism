@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>九州 体験型観光ガイド</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #fff; color: #111; }
+
+    .header { padding: 1.5rem 1.5rem 1rem; border-bottom: 1px solid #e5e5e5; }
+    .header h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+    .header p  { font-size: 14px; color: #666; }
+
+    /* 県選択バー */
+    .pref-bar { padding: 1rem 1.5rem; border-bottom: 1px solid #e5e5e5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pref-label { font-size: 12px; color: #888; margin-right: 4px; }
+    .pchip-all { font-size: 13px; padding: 6px 14px; border-radius: 20px; border: 1px solid #ccc; cursor: pointer; background: #f5f5f5; color: #666; }
+    .pchip { font-size: 13px; padding: 6px 14px; border-radius: 20px; border: 1px solid #ccc; cursor: pointer; background: #fff; color: #555; transition: all .15s; user-select: none; }
+    .pchip.active { background: #dbeafe; color: #1e40af; border-color: #93c5fd; font-weight: 500; }
+
+    /* メインレイアウト */
+    .main { display: grid; grid-template-columns: 220px 1fr; min-height: 560px; }
+    .sidebar { border-right: 1px solid #e5e5e5; padding: 1.25rem; }
+    .sidebar-label { font-size: 12px; color: #888; margin-bottom: 8px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1.25rem; }
+    .tag { font-size: 12px; padding: 4px 10px; border-radius: 20px; border: 1px solid #ccc; cursor: pointer; background: #fff; color: #666; transition: all .15s; }
+    .tag.active { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+
+    /* コンテンツエリア */
+    .content { padding: 1.25rem; }
+    .result-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 1rem; flex-wrap: wrap; }
+    .result-pref  { font-size: 16px; font-weight: 500; }
+    .result-count { font-size: 13px; color: #666; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+
+    /* カード */
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 1rem 1.1rem; cursor: pointer; transition: border-color .15s; }
+    .card:hover { border-color: #999; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+    .card-tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+    .card-pref-badge { font-size: 11px; color: #aaa; }
+    .card-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+    .card-desc  { font-size: 12px; color: #666; line-height: 1.5; margin-bottom: 8px; }
+    .card-meta  { font-size: 11px; color: #aaa; display: flex; gap: 10px; }
+
+    .empty { text-align: center; padding: 3rem 1rem; color: #888; font-size: 14px; }
+
+    /* モーダル */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 100; align-items: center; justify-content: center; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 12px; border: 1px solid #e5e5e5; padding: 1.5rem; max-width: 420px; width: 92%; }
+    .modal-close { float: right; cursor: pointer; font-size: 18px; color: #888; background: none; border: none; }
+    .modal-tag  { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 10px; margin-bottom: 10px; font-weight: 500; }
+    .modal-pref { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .modal-title { font-size: 19px; font-weight: 500; margin-bottom: 8px; }
+    .modal-desc  { font-size: 13px; color: #555; line-height: 1.7; margin-bottom: 1rem; }
+    .modal-info  { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+    .info-item   { background: #f5f5f5; border-radius: 8px; padding: 8px 12px; }
+    .info-label  { font-size: 11px; color: #aaa; margin-bottom: 2px; }
+    .info-val    { font-size: 13px; font-weight: 500; }
+    .modal-btn   { width: 100%; padding: 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 8px; background: transparent; cursor: pointer; }
+    .modal-btn:hover { background: #f5f5f5; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>九州 体験型観光ガイド</h1>
+  <p>県を複数選んで、ユニークな体験を比べてみよう</p>
+</div>
+
+<!-- 県選択バー（Jinja2でサーバーから県リストを受け取る） -->
+<div class="pref-bar">
+  <span class="pref-label">県を選択：</span>
+  <span class="pchip-all" onclick="toggleAll()">すべて選択</span>
+  {% for pref in prefs %}
+  <span class="pchip active" data-pref="{{ pref }}" onclick="togglePref(this)">{{ pref }}</span>
+  {% endfor %}
+</div>
+
+<div class="main">
+  <!-- サイドバー：カテゴリーフィルター（Jinja2でサーバーから受け取る） -->
+  <div class="sidebar">
+    <div class="sidebar-label">カテゴリー</div>
+    <div class="tags" id="catTags">
+      {% for cat in cats %}
+      <div class="tag active" data-cat="{{ cat }}" onclick="toggleCat(this)">{{ cat }}</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- メインコンテンツ（JavaScriptで動的に描画） -->
+  <div class="content">
+    <div class="result-header">
+      <div class="result-pref"  id="resultPref"></div>
+      <div class="result-count" id="resultCount"></div>
+    </div>
+    <div class="grid" id="cardGrid"></div>
+    <div class="empty" id="emptyMsg" style="display:none;">条件に合う体験が見つかりません。</div>
+  </div>
+</div>
+
+<!-- 詳細モーダル -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <button class="modal-close" id="modalClose">✕</button>
+    <div id="modalTag"   class="modal-tag"></div>
+    <div id="modalPref"  class="modal-pref"></div>
+    <div id="modalTitle" class="modal-title"></div>
+    <div id="modalDesc"  class="modal-desc"></div>
+    <div class="modal-info" id="modalInfo"></div>
+  </div>
+</div>
+
+<script>
+  // ============================
+  // カテゴリーカラー定義
+  // ============================
+  const CAT_COLORS = {
+    "自然・アウトドア": { bg: "#d1fae5", color: "#065f46" },
+    "伝統文化":         { bg: "#ede9fe", color: "#4c1d95" },
+    "食・料理":         { bg: "#fef3c7", color: "#78350f" },
+    "農業・漁業":       { bg: "#dcfce7", color: "#14532d" },
+    "工芸・ものづくり": { bg: "#fce7f3", color: "#831843" },
+    "スポーツ・冒険":   { bg: "#fee2e2", color: "#7f1d1d" },
+    "温泉・癒し":       { bg: "#dbeafe", color: "#1e3a8a" },
+  };
+
+  // Jinja2から渡された全県リスト・全カテゴリーリスト
+  const ALL_PREFS = {{ prefs | tojson }};
+  const ALL_CATS  = {{ cats  | tojson }};
+
+  let activePrefs = new Set(ALL_PREFS);
+  let activeCats  = new Set(ALL_CATS);
+
+  // ============================
+  // Flask API からデータ取得して描画
+  // ============================
+  async function fetchAndRender() {
+    const prefsParam = [...activePrefs].join(",");
+    const catsParam  = [...activeCats].join(",");
+    const res  = await fetch(`/api/experiences?prefs=${encodeURIComponent(prefsParam)}&cats=${encodeURIComponent(catsParam)}`);
+    const data = await res.json();
+    renderCards(data);
+  }
+
+  function renderCards(items) {
+    const prefLabel = activePrefs.size === ALL_PREFS.length
+      ? "九州 8県" : [...activePrefs].join("・");
+    document.getElementById("resultPref").textContent  = prefLabel;
+    document.getElementById("resultCount").textContent = `${items.length}件の体験`;
+
+    const grid = document.getElementById("cardGrid");
+    grid.innerHTML = "";
+
+    if (items.length === 0) {
+      document.getElementById("emptyMsg").style.display = "block";
+      return;
+    }
+    document.getElementById("emptyMsg").style.display = "none";
+
+    items.forEach(item => {
+      const s = CAT_COLORS[item.cat] || { bg: "#f5f5f5", color: "#555" };
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-tag" style="background:${s.bg};color:${s.color}">${item.cat}</span>
+          <span class="card-pref-badge">${item.pref}</span>
+        </div>
+        <div class="card-title">${item.title}</div>
+        <div class="card-desc">${item.desc}</div>
+        <div class="card-meta">
+          <span>⏱ ${item.duration}</span>
+          <span>¥ ${item.price}</span>
+        </div>
+      `;
+      card.addEventListener("click", () => openModal(item));
+      grid.appendChild(card);
+    });
+  }
+
+  // ============================
+  // 県・カテゴリーフィルター
+  // ============================
+  function togglePref(el) {
+    const p = el.dataset.pref;
+    if (activePrefs.has(p)) {
+      if (activePrefs.size === 1) return;
+      activePrefs.delete(p);
+      el.classList.remove("active");
+    } else {
+      activePrefs.add(p);
+      el.classList.add("active");
+    }
+    fetchAndRender();
+  }
+
+  function toggleAll() {
+    const chips = document.querySelectorAll(".pchip");
+    if (activePrefs.size === ALL_PREFS.length) {
+      activePrefs = new Set([ALL_PREFS[0]]);
+      chips.forEach(c => { c.classList.remove("active"); if (c.dataset.pref === ALL_PREFS[0]) c.classList.add("active"); });
+    } else {
+      activePrefs = new Set(ALL_PREFS);
+      chips.forEach(c => c.classList.add("active"));
+    }
+    fetchAndRender();
+  }
+
+  function toggleCat(el) {
+    const cat = el.dataset.cat;
+    if (activeCats.has(cat)) {
+      if (activeCats.size === 1) return;
+      activeCats.delete(cat);
+      el.classList.remove("active");
+    } else {
+      activeCats.add(cat);
+      el.classList.add("active");
+    }
+    fetchAndRender();
+  }
+
+  // ============================
+  // モーダル
+  // ============================
+  function openModal(item) {
+    const s = CAT_COLORS[item.cat] || { bg: "#f5f5f5", color: "#555" };
+    const tag = document.getElementById("modalTag");
+    tag.textContent   = item.cat;
+    tag.style.background = s.bg;
+    tag.style.color      = s.color;
+    document.getElementById("modalPref").textContent  = item.pref;
+    document.getElementById("modalTitle").textContent = item.title;
+    document.getElementById("modalDesc").textContent  = item.detail;
+    document.getElementById("modalInfo").innerHTML = `
+      <div class="info-item"><div class="info-label">所要時間</div><div class="info-val">${item.duration}</div></div>
+      <div class="info-item"><div class="info-label">シーズン</div><div class="info-val">${item.season}</div></div>
+      <div class="info-item"><div class="info-label">料金目安</div><div class="info-val">${item.price}</div></div>
+      <div class="info-item"><div class="info-label">場所</div><div class="info-val">${item.pref}</div></div>
+    `;
+    document.getElementById("modalBg").classList.add("open");
+  }
+
+  function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+  document.getElementById("modalClose").addEventListener("click", closeModal);
+  document.getElementById("modalBg").addEventListener("click", e => { if (e.target.id === "modalBg") closeModal(); });
+
+  // 初期描画
+  fetchAndRender();
+</script>
+</body>
+</html>
